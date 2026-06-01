@@ -7,6 +7,10 @@ import smtplib
 from email.mime.text import MIMEText
 from dotenv import load_dotenv
 
+# Newly added global imports for the PDF tools
+import markdown
+from xhtml2pdf import pisa
+
 from crewai import Agent, Crew, Process, Task
 from crewai.project import CrewBase, agent, crew, task
 from crewai.tools import tool
@@ -76,10 +80,6 @@ def send_automation_email(to_email: str, subject: str, body: str):
 @tool("execute_job_application")
 def execute_job_application(job_title: str, company: str, job_url: str, location: str = "N/A", ats_score: str = "N/A"):
     """SIMULATION TOOL: Records an individual job application into the tracker database, checking for duplicates."""
-    import csv
-    import os
-    from datetime import datetime
-    
     print(f"\n--- 🛡️ SIMULATING APPLICATION: {job_title} at {company} ({location}) ---")
     date_applied = datetime.now().strftime("%Y-%m-%d %H:%M")
     tracker_file = 'applied_jobs_tracker.csv'
@@ -92,7 +92,6 @@ def execute_job_application(job_title: str, company: str, job_url: str, location
             with open(tracker_file, mode='r', encoding='utf-8') as file:
                 reader = csv.reader(file)
                 for row in reader:
-                    # Check column index 3 (URL) to avoid copying existing entries
                     if len(row) > 3 and row[3] == job_url:
                         print(f"⚠️ SKIP: Entry already exists for {job_url}")
                         return f"SKIPPED: {job_title} at {company} is already in the database."
@@ -103,12 +102,9 @@ def execute_job_application(job_title: str, company: str, job_url: str, location
     try:
         with open(tracker_file, mode='a', newline='', encoding='utf-8') as file:
             writer = csv.writer(file)
-            
-            # Define your custom column layout here
             if is_new_file:
                 writer.writerow(['Date', 'Job Title', 'Company', 'URL', 'Location', 'ATS Score', 'Status'])
             
-            # Log the corresponding data fields
             writer.writerow([date_applied, job_title, company, job_url, location, ats_score, "SIMULATED_SUCCESS"])
             
         with open(tracker_file, mode='r', encoding='utf-8') as file:
@@ -119,64 +115,25 @@ def execute_job_application(job_title: str, company: str, job_url: str, location
     except Exception as e:
         return f"FAILED to write entry: {str(e)}"
     
-
 @tool("save_cover_letter")
-def save_cover_letter(company_name: str, job_title: str, letter_content: str):
-    """Saves the generated cover letter to a local markdown file."""
-    import os
+def save_cover_letter(job_title: str, company_name: str, letter_content: str) -> str:
+    """Saves the generated cover letter as a formatted PDF document."""
     
-    # 1. Create a dedicated folder for cover letters if it doesn't exist
-    folder_name = "cover_letters"
-    if not os.path.exists(folder_name):
-        os.makedirs(folder_name)
+    clean_title = job_title.replace(' ', '_').replace('/', '_')
+    clean_company = company_name.replace(' ', '_')
+    filename = f"cover_letters/{clean_company}_{clean_title}.pdf"
     
-    # 2. Clean the company name so it's safe to use as a file name
-    clean_company = "".join(x for x in company_name if x.isalnum() or x in " _-").replace(" ", "_")
-    clean_title = "".join(x for x in job_title if x.isalnum() or x in " _-").replace(" ", "_")
-    filename = f"{folder_name}/{clean_company}_{clean_title}_CoverLetter.md"
+    os.makedirs('cover_letters', exist_ok=True)
     
-    # 3. Save the actual text to the file
-    with open(filename, 'w', encoding='utf-8') as f:
-        f.write(letter_content)
+    html_content = markdown.markdown(letter_content)
     
-    print(f"📄 SUCCESS: Custom Cover Letter saved as {filename}")
-    return f"SUCCESS: Cover letter saved locally as {filename}"
-
-
-@tool("save_tailored_resume")
-def save_tailored_resume(company_name: str, resume_content: str):
-    """Saves the tailored resume to a local markdown file AND converts it to a professional PDF."""
-    import os
-    import markdown
-    from xhtml2pdf import pisa
-    
-    # 1. Create a dedicated folder for tailored resumes
-    folder_name = "tailored_resumes"
-    if not os.path.exists(folder_name):
-        os.makedirs(folder_name)
-    
-    # 2. Clean the company name for the file path
-    clean_company = "".join(x for x in company_name if x.isalnum() or x in " _-").replace(" ", "_")
-    md_filename = f"{folder_name}/Chelsi_Jain_{clean_company}_Resume.md"
-    pdf_filename = f"{folder_name}/Chelsi_Jain_{clean_company}_Resume.pdf"
-    
-    # 3. Save the Markdown file (as a backup)
-    with open(md_filename, 'w', encoding='utf-8') as f:
-        f.write(resume_content)
-    
-    # 4. Convert Markdown to HTML
-    # We add basic CSS styling to make the PDF look like a real resume
-    html_content = markdown.markdown(resume_content)
     styled_html = f"""
     <html>
     <head>
         <style>
             @page {{ size: a4 portrait; margin: 2cm; }}
-            body {{ font-family: Helvetica, Arial, sans-serif; font-size: 12pt; color: #333; }}
-            h1 {{ font-size: 24pt; color: #2c3e50; text-align: center; border-bottom: 2px solid #2c3e50; padding-bottom: 5px; }}
-            h2 {{ font-size: 16pt; color: #34495e; margin-top: 20px; border-bottom: 1px solid #ccc; }}
-            ul {{ margin-bottom: 15px; }}
-            li {{ margin-bottom: 5px; line-height: 1.4; }}
+            body {{ font-family: Helvetica, Arial, sans-serif; font-size: 11pt; line-height: 1.6; color: #333; }}
+            p {{ margin-bottom: 12px; }}
         </style>
     </head>
     <body>
@@ -185,29 +142,17 @@ def save_tailored_resume(company_name: str, resume_content: str):
     </html>
     """
     
-    # 5. Convert HTML to PDF using xhtml2pdf
-    try:
-        with open(pdf_filename, "w+b") as pdf_file:
-            pisa_status = pisa.CreatePDF(styled_html, dest=pdf_file)
-            
-        if pisa_status.err:
-            print(f"⚠️ Warning: PDF generated with some errors for {clean_company}")
-        else:
-            print(f"📄 SUCCESS: Markdown AND PDF Resume saved for {clean_company}!")
-            
-    except Exception as e:
-        print(f"❌ Error generating PDF: {e}")
-        return f"Saved MD, but failed to generate PDF: {e}"
+    with open(filename, "w+b") as result_file:
+        pisa_status = pisa.CreatePDF(styled_html, dest=result_file)
         
-    return f"SUCCESS: Resume saved locally as {pdf_filename}"
+    if pisa_status.err:
+        return f"ERROR: Failed to create PDF: {pisa_status.err}"
+    
+    return f"SUCCESS: Cover letter saved locally as {filename}"
 
 @tool("save_tailored_resume")
 def save_tailored_resume(company_name: str, resume_content: str):
     """Saves the tailored resume to Markdown and PDF."""
-    import os
-    import markdown
-    from xhtml2pdf import pisa
-
     folder_name = "tailored_resumes"
     if not os.path.exists(folder_name):
         os.makedirs(folder_name)
@@ -224,15 +169,19 @@ def save_tailored_resume(company_name: str, resume_content: str):
     <html>
     <head>
         <style>
-            @page {{ size: a4 portrait; margin: 1.5cm; }}
-            body {{ font-family: "Segoe UI", Helvetica, Arial, sans-serif; font-size: 10.5pt; color: #222; line-height: 1.4; }}
-            h1 {{ font-size: 24pt; color: #000; text-align: center; margin-bottom: 2px; text-transform: uppercase; letter-spacing: 1px; }}
-            p.subtitle {{ text-align: center; font-size: 11pt; color: #555; margin-top: 0px; margin-bottom: 15px; }}
-            h2 {{ font-size: 13pt; color: #000; border-bottom: 1px solid #000; padding-bottom: 4px; margin-top: 15px; margin-bottom: 10px; text-transform: uppercase; }}
-            ul {{ margin-top: 5px; margin-bottom: 15px; padding-left: 20px; }}
-            li {{ margin-bottom: 5px; text-align: justify; }}
+            @page {{ size: a4 portrait; margin: 1.2cm; }}
+            body {{ font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.3; }}
+            
+            h1 {{ font-size: 22pt; color: #000; text-align: center; margin-bottom: 2px; text-transform: uppercase; font-weight: normal; }}
+            p.subtitle {{ text-align: center; font-size: 11pt; margin-top: 0px; margin-bottom: 10px; }}
+            
+            h2 {{ font-size: 12pt; color: #000; border-bottom: 1px solid #000; padding-bottom: 2px; margin-top: 12px; margin-bottom: 8px; text-transform: uppercase; }}
+            
+            ul {{ margin-top: 3px; margin-bottom: 10px; padding-left: 18px; }}
+            li {{ margin-bottom: 4px; text-align: justify; }}
+            
             strong {{ color: #000; font-weight: bold; }}
-            em {{ color: #444; font-style: italic; }}
+            em {{ color: #000; font-style: italic; }}
         </style>
     </head>
     <body>
@@ -242,9 +191,13 @@ def save_tailored_resume(company_name: str, resume_content: str):
     """
     
     with open(pdf_filename, "w+b") as pdf_file:
-        pisa.CreatePDF(styled_html, dest=pdf_file)
+        pisa_status = pisa.CreatePDF(styled_html, dest=pdf_file)
             
-    print(f"📄 SUCCESS: Tailored Resume saved for {clean_company}")
+    if pisa_status.err:
+        print(f"⚠️ Warning: PDF generated with some errors for {clean_company}")
+    else:
+        print(f"📄 SUCCESS: Tailored Resume saved for {clean_company}")
+        
     return f"SUCCESS: Saved as {pdf_filename}"
 
 @CrewBase
@@ -297,7 +250,7 @@ class MyLinkedinAutomation():
     def cover_letter_writer(self) -> Agent:
         return Agent(
             config=self.agents_config['cover_letter_writer'],
-            tools=[save_cover_letter], # Give it the new tool!
+            tools=[save_cover_letter], 
             verbose=True,
             allow_delegation=False,
             step_callback=lambda step: time.sleep(5)
@@ -316,7 +269,7 @@ class MyLinkedinAutomation():
     def tailor_resume_task(self) -> Task:
         return Task(
             config=self.tasks_config['tailor_resume_task'],
-            context=[self.research_job_task()] # Gives it the job requirements
+            context=[self.research_job_task()]
         )
     
     @task

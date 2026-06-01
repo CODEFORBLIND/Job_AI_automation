@@ -20,16 +20,15 @@ research_job_task:
 
 analyze_resume_task:
   description: >
-    1. Use the 'read_resume' tool to read the user's resume at {resume_path}.
-    2. Review the job details and requirements provided in the context from the research_job_task.
-    3. Perform a deep comparison between the resume and the 2 job descriptions.
-    4. Generate a detailed ATS Compatibility Report for each job.
+    Use the 'read_resume' tool to extract the text from the provided resume.
+    1. Identify the Candidate's Full Name (usually at the very top).
+    2. Review the job requirements from the research_job_task.
+    3. Perform a deep comparison and calculate an ATS Compatibility Score.
   expected_output: >
-    A markdown report for each job including: 
-    - Job Title and URL
-    - Overall Compatibility Score (0-100%)
-    - List of Matching Skills
-    - Missing Skills or Gap Analysis
+    A detailed report containing:
+    - Candidate Name: [The exact name found on the resume]
+    - ATS Score: [Percentage]
+    - Matching Skills & Gaps.
   agent: resume_analyst
   context:
     - research_job_task
@@ -73,16 +72,16 @@ simulate_application_task:
 
 write_cover_letter_task:
   description: >
-    Write a highly customized cover letter for the single job approved in the user_checkup_task.
-    
-    INSTRUCTIONS:
-    1. Read the exact job requirements from the research_job_task.
-    2. Read the candidate's skills and gaps from the analyze_resume_task.
+    Write a highly customized cover letter for the single job approved in the user_checkup_task. 
+    INSTRUCTIONS: 
+    1. Read the exact job requirements from the research_job_task. 
+    2. Read the candidate's skills, gaps, and Candidate Name from the analyze_resume_task. 
     3. Draft a professional, 3-paragraph cover letter addressing the hiring manager. 
-      Highlight the candidate's MCA background and frontend internship experience.
-    4. You MUST use the 'save_cover_letter' tool to save the document. 
-      Pass the company_name, job_title, and the full letter_content to the tool.
-  expected_output: "A success message confirming the cover letter was saved as a markdown file."
+    4. STRICT RULE: You must sign the bottom of the letter using the EXACT Candidate Name extracted by the analyze_resume_task. DO NOT use placeholders.
+    5. You MUST use the 'save_cover_letter' tool to save the document. 
+    Pass the company_name, job_title, and the full letter_content to the tool.
+  expected_output: >
+    A saved PDF cover letter dynamically signed with the candidate's actual name.
   agent: cover_letter_writer
   context:
     - user_checkup_task
@@ -96,7 +95,7 @@ tailor_resume_task:
     
     BASE RESUME TO EDIT:
     # Chelsi Jain
-    Frontend Web Developer & MCA Student<br>
+    [DYNAMICALLY INSERT TARGET JOB TITLE HERE] | MCA Student at SPPU<br>
     Pune, India | your.email@sppu.edu | github.com/yourusername | linkedin.com/in/yourusername
 
     ## Education
@@ -123,19 +122,22 @@ tailor_resume_task:
     * **Tools:** Git, n8n, CrewAI, Linux
     
     INSTRUCTIONS:
-    1. Act as a precision editor. Keep 80% of the resume exactly the same. ONLY modify the bullet points under 'Projects'.
+    1. Act as a Senior Tech Recruiter. Keep 80% of the resume exactly the same. ONLY modify the target job title and the bullet points under 'Projects'.
+    
+    FEW-SHOT EXAMPLES FOR BULLET POINTS:
+    - BAD REWRITE: "Used React to build the frontend and integrated APIs for scanning receipts." (Too basic, sounds like a student).
+    - PERFECT REWRITE: "Architected a scalable frontend architecture using React.js and Context API, integrating automated REST pipelines to process user data with 95% accuracy." (Punchy, metric-driven, highly technical).
     
     STRICT PRESERVATION RULES:
     - DO NOT summarize or shorten the document.
-    - PRESERVE EXACTLY: Header block (Name, Email, Links), Education block, and the Skills block at the bottom. Do not delete the Skills section!
+    - PRESERVE EXACTLY: Header block (Name, Email, Links), Education block, and the Skills block at the bottom.
     - PRESERVE EXACTLY: The company name 'ASD Cybersecurity' and its exact bullet points.
     
     ATS OPTIMIZATION RULES:
-    - Focus your alterations purely on the bullet points beneath the 'Scan-to-Shelf' and 'LinkedIn Automation Agent' projects.
-    - Rewrite those bullet points to naturally inject the technical keywords requested by the employer (from the research_job_task).
-    - ANTI-FLUFF MANDATE: Do NOT use filler phrases. Write punchy, highly technical sentences.
+    - Replace the [DYNAMICALLY INSERT TARGET JOB TITLE HERE] placeholder with the exact Job Title from the job description.
+    - Rewrite the 'Scan-to-Shelf' and 'LinkedIn Automation' project bullets to naturally inject the requested keywords.
+    - Match the tone of the "PERFECT REWRITE" example above. No fluff.
     - Keep all hard metrics (numbers, percentages, hours) completely intact.
-    - Use the 'save_tailored_resume' tool to save the file. Pass the target company_name and the full markdown text.
   expected_output: "A success message confirming the tailored resume was saved."
   agent: resume_tailor
   context:
