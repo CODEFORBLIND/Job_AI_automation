@@ -1,20 +1,30 @@
-import time
 import os
+import json
 import csv
-from datetime import datetime
-from PyPDF2 import PdfReader
+import time
+import requests
 import smtplib
+from datetime import datetime, timedelta
 from email.mime.text import MIMEText
-from dotenv import load_dotenv
-
-# Newly added global imports for the PDF tools
+# Third-party packages
 import markdown
 from xhtml2pdf import pisa
+from jinja2 import Environment, FileSystemLoader
+from PyPDF2 import PdfReader
+from dotenv import load_dotenv
 
-from crewai import Agent, Crew, Process, Task
+# CrewAI imports
+from crewai import Agent, Crew, Process, Task, LLM
 from crewai.project import CrewBase, agent, crew, task
 from crewai.tools import tool
 from tavily import TavilyClient
+
+my_llm = LLM(
+    model="openrouter/google/gemini-2.5-flash",
+    api_key=os.environ.get("OPENROUTER_API_KEY"),
+    max_retries=5,
+    max_tokens=4000
+)
 
 # Force load the .env file so passwords work
 load_dotenv()
@@ -150,55 +160,118 @@ def save_cover_letter(job_title: str, company_name: str, letter_content: str) ->
     
     return f"SUCCESS: Cover letter saved locally as {filename}"
 
-@tool("save_tailored_resume")
-def save_tailored_resume(company_name: str, resume_content: str):
-    """Saves the tailored resume to Markdown and PDF."""
+
+@tool("generate_resume_from_template")
+def generate_resume_from_template(company_name: str, tailored_data_json: str) -> str:
+    """Generates an ATS-optimized PDF resume by injecting JSON data into an HTML template."""
+    
+    # 1. Parse the JSON output from the AI
+    try:
+        data = json.loads(tailored_data_json)
+    except json.JSONDecodeError as e:
+        return f"ERROR: Invalid JSON provided by agent. {e}"
+
+    # 2. Setup folders and filenames
     folder_name = "tailored_resumes"
-    if not os.path.exists(folder_name):
-        os.makedirs(folder_name)
-    
+    os.makedirs(folder_name, exist_ok=True)
     clean_company = "".join(x for x in company_name if x.isalnum() or x in " _-").replace(" ", "_")
-    md_filename = f"{folder_name}/Chelsi_Jain_{clean_company}_Resume.md"
     pdf_filename = f"{folder_name}/Chelsi_Jain_{clean_company}_Resume.pdf"
-    
-    with open(md_filename, 'w', encoding='utf-8') as f:
-        f.write(resume_content)
-    
-    html_content = markdown.markdown(resume_content)
-    styled_html = f"""
-    <html>
-    <head>
-        <style>
-            @page {{ size: a4 portrait; margin: 1.2cm; }}
-            body {{ font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.3; }}
-            
-            h1 {{ font-size: 22pt; color: #000; text-align: center; margin-bottom: 2px; text-transform: uppercase; font-weight: normal; }}
-            p.subtitle {{ text-align: center; font-size: 11pt; margin-top: 0px; margin-bottom: 10px; }}
-            
-            h2 {{ font-size: 12pt; color: #000; border-bottom: 1px solid #000; padding-bottom: 2px; margin-top: 12px; margin-bottom: 8px; text-transform: uppercase; }}
-            
-            ul {{ margin-top: 3px; margin-bottom: 10px; padding-left: 18px; }}
-            li {{ margin-bottom: 4px; text-align: justify; }}
-            
-            strong {{ color: #000; font-weight: bold; }}
-            em {{ color: #000; font-style: italic; }}
-        </style>
-    </head>
-    <body>
-        {html_content}
-    </body>
-    </html>
-    """
-    
+
+    # 3. Load the HTML Template using Jinja2
+    env = Environment(loader=FileSystemLoader('src/my_linkedin_automation'))
+    template = env.get_template('resume_template.html')
+
+    # 4. Inject the data into the template
+    rendered_html = template.render(
+        job_title=data.get("job_title", "Software Engineer"),
+        scan_to_shelf_bullet_1=data.get("scan_to_shelf_bullet_1", ""),
+        scan_to_shelf_bullet_2=data.get("scan_to_shelf_bullet_2", ""),
+        linkedin_agent_bullet_1=data.get("linkedin_agent_bullet_1", ""),
+        linkedin_agent_bullet_2=data.get("linkedin_agent_bullet_2", "")
+    )
+
+    # 5. Generate the PDF
     with open(pdf_filename, "w+b") as pdf_file:
-        pisa_status = pisa.CreatePDF(styled_html, dest=pdf_file)
+        pisa_status = pisa.CreatePDF(rendered_html, dest=pdf_file)
             
     if pisa_status.err:
-        print(f"⚠️ Warning: PDF generated with some errors for {clean_company}")
-    else:
-        print(f"📄 SUCCESS: Tailored Resume saved for {clean_company}")
+        return f"ERROR: Failed to create PDF: {pisa_status.err}"
         
-    return f"SUCCESS: Saved as {pdf_filename}"
+    return f"SUCCESS: Tailored resume saved as {pdf_filename}"
+
+
+@tool("comprehensive_learning_search")
+def comprehensive_learning_search(skill: str):
+    """Searches top educational platforms for the best learning resources and interview prep for a specific skill."""
+    client = TavilyClient(api_key=os.environ.get("TAVILY_API_KEY"))
+    
+    # Target high-intent educational keywords
+    query = f"best {skill} tutorial interview prep crash course"
+    
+    # We force Tavily to ONLY return results from these elite developer platforms
+    search_result = client.search(
+        query=query,
+        search_depth="advanced",
+        include_domains=[
+            "youtube.com",
+            "leetcode.com",
+            "geeksforgeeks.org",
+            "w3schools.com",
+            "freecodecamp.org",
+            "hackerrank.com"
+        ],
+        max_results=4  # Grab a handful of top results across different sites
+    )
+    
+    results_formatted = f"--- Top Resources for {skill} ---\n"
+    try:
+        for res in search_result.get('results', []):
+            title = res.get('title', 'Resource')
+            url = res.get('url', '')
+            results_formatted += f"- {title}: {url}\n"
+        return results_formatted
+    except Exception:
+        return f"- Could not fetch diverse resources for {skill}."
+    
+
+@tool("send_calendar_webhook")
+def send_calendar_webhook(job_title: str, company_name: str, study_plan: str, study_date: str, study_time: str):
+    """
+    Sends a payload to a Make.com webhook to schedule a calendar event.
+    You MUST pass the exact study_date (YYYY-MM-DD) and study_time (HH:MM).
+    """
+    webhook_url = os.environ.get("MAKE_WEBHOOK_URL")
+    
+    try:
+        # 1. Combine strings and create a Python datetime object
+        start_datetime_str = f"{study_date}T{study_time}:00"
+        start_dt = datetime.strptime(start_datetime_str, "%Y-%m-%dT%H:%M:%S")
+        
+        # 2. Add 2 hours for the End Date
+        end_dt = start_dt + timedelta(hours=2)
+        
+        # 3. Create the payload with the IST Timezone offset (+05:30)
+        # We append the offset string directly to the ISO format
+        timezone_offset = "+05:30"
+        
+        payload = {
+            "job_title": job_title,
+            "company_name": company_name,
+            "study_plan": study_plan,
+            "start_iso": start_dt.isoformat() + timezone_offset,
+            "end_iso": end_dt.isoformat() + timezone_offset
+        }
+        
+        # 4. Send to Make.com
+        response = requests.post(webhook_url, json=payload)
+        response.raise_for_status()
+        
+        return f"SUCCESS: Study plan scheduled from {start_dt} to {end_dt}"
+        
+    except ValueError:
+        return "FAILED: Date/Time format was incorrect. Ensure YYYY-MM-DD and HH:MM."
+    except Exception as e:
+        return f"FAILED to send to Make.com. Error: {str(e)}"
 
 @CrewBase
 class MyLinkedinAutomation():
@@ -214,7 +287,10 @@ class MyLinkedinAutomation():
             tools=[untruncated_job_search], 
             verbose=True,
             allow_delegation=False,
-            step_callback=lambda step: time.sleep(5)
+            step_callback=lambda step: time.sleep(5),
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
         )
 
     @agent
@@ -224,7 +300,10 @@ class MyLinkedinAutomation():
             tools=[read_resume], 
             verbose=True,
             allow_delegation=False,
-            step_callback=lambda step: time.sleep(5)
+            step_callback=lambda step: time.sleep(5),
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
         )
 
     @agent
@@ -233,17 +312,10 @@ class MyLinkedinAutomation():
             config=self.agents_config['outreach_specialist'],
             verbose=True,
             allow_delegation=False,
-            step_callback=lambda step: time.sleep(5)
-        )
-    
-    @agent
-    def automation_manager(self) -> Agent:
-        return Agent(
-            config=self.agents_config['automation_manager'],
-            tools=[send_automation_email, execute_job_application], 
-            verbose=True,
-            allow_delegation=False,
-            step_callback=lambda step: time.sleep(5)
+            step_callback=lambda step: time.sleep(5),
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
         )
     
     @agent
@@ -253,16 +325,47 @@ class MyLinkedinAutomation():
             tools=[save_cover_letter], 
             verbose=True,
             allow_delegation=False,
-            step_callback=lambda step: time.sleep(5)
+            step_callback=lambda step: time.sleep(5),
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
         )
     
     @agent
     def resume_tailor(self) -> Agent:
         return Agent(
             config=self.agents_config['resume_tailor'],
-            tools=[save_tailored_resume], 
+            tools=[generate_resume_from_template], 
             verbose=True,
-            allow_delegation=False
+            allow_delegation=False,
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
+        )
+    
+    @agent
+    def upskill_mentor(self) -> Agent:
+        return Agent(
+            config=self.agents_config['upskill_mentor'],
+            tools=[comprehensive_learning_search], 
+            verbose=True,
+            allow_delegation=False,
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
+        )
+    
+    @agent
+    def automation_manager(self) -> Agent:
+        return Agent(
+            config=self.agents_config['automation_manager'],
+            tools=[send_automation_email, execute_job_application, send_calendar_webhook], 
+            verbose=True,
+            allow_delegation=False,
+            step_callback=lambda step: __import__('time').sleep(5),
+            llm=my_llm,
+            max_iter=3,     
+            max_retry_limit=1
         )
     
     @task
@@ -289,12 +392,19 @@ class MyLinkedinAutomation():
             config=self.tasks_config['analyze_resume_task'],
             context=[self.research_job_task()] 
         )
+    
+    @task
+    def upskill_recommendation_task(self) -> Task:
+        return Task(
+            config=self.tasks_config['upskill_recommendation_task'],
+            context=[self.analyze_resume_task()] 
+        )
 
     @task
     def outreach_task(self) -> Task:
         return Task(
             config=self.tasks_config['outreach_task'],
-            context=[self.analyze_resume_task()],
+            context=[self.analyze_resume_task(), self.upskill_recommendation_task()],
             output_file='final_outreach_report.md'
         )
 
@@ -310,7 +420,8 @@ class MyLinkedinAutomation():
     def simulate_application_task(self) -> Task:
         return Task(
             config=self.tasks_config['simulate_application_task'],
-            context=[self.user_checkup_task(), self.research_job_task()]
+            context=[self.user_checkup_task(), self.research_job_task()],
+            agent=self.automation_manager() # 👈 Explicit override forces correct tool execution
         )
 
     @crew
@@ -320,6 +431,7 @@ class MyLinkedinAutomation():
             tasks=[
                 self.research_job_task(),
                 self.analyze_resume_task(),
+                self.upskill_recommendation_task(),
                 self.outreach_task(),
                 self.user_checkup_task(),
                 self.simulate_application_task(),
@@ -328,6 +440,6 @@ class MyLinkedinAutomation():
             ], 
             process=Process.sequential,
             verbose=True,
-            max_rpm=1,
+            max_rpm=3,
             cache=True
         )

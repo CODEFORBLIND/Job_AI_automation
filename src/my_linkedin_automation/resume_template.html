@@ -1,0 +1,50 @@
+<html>
+<head>
+    <style>
+        @page { size: a4 portrait; margin: 1.2cm; }
+        body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.3; }
+        h1 { font-size: 22pt; text-align: center; margin-bottom: 2px; font-weight: normal; }
+        p.subtitle { text-align: center; font-size: 11pt; margin-top: 0px; margin-bottom: 10px; }
+        h2 { font-size: 12pt; border-bottom: 1px solid #000; padding-bottom: 2px; margin-top: 12px; margin-bottom: 8px; text-transform: uppercase; }
+        ul { margin-top: 3px; margin-bottom: 10px; padding-left: 18px; }
+        li { margin-bottom: 4px; text-align: justify; }
+        strong { font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Chelsi Jain</h1>
+    <p class="subtitle"><strong>{{ job_title }}</strong> | MCA Student at SPPU<br>
+    Pune, India | your.email@sppu.edu | github.com/yourusername | linkedin.com/in/yourusername</p>
+
+    <h2>Education</h2>
+    <ul>
+        <li><strong>Master of Computer Applications (MCA)</strong> - Savitribai Phule Pune University (SPPU)</li>
+        <li>Vice Chairperson, ACM Student Chapter</li>
+    </ul>
+
+    <h2>Experience</h2>
+    <p><strong>Cybersecurity Intern</strong> | ASD Cybersecurity</p>
+    <ul>
+        <li>Conducted vulnerability assessments and penetration testing on 15+ web applications.</li>
+        <li>Monitored network traffic for suspicious activities and drafted daily security reports, reducing incident response time by 20%.</li>
+    </ul>
+
+    <h2>Projects</h2>
+    <p><strong>Scan-to-Shelf Kitchen Manager</strong></p>
+    <ul>
+        <li>{{ scan_to_shelf_bullet_1 }}</li>
+        <li>{{ scan_to_shelf_bullet_2 }}</li>
+    </ul>
+
+    <p><strong>LinkedIn Automation Agent</strong></p>
+    <ul>
+        <li>{{ linkedin_agent_bullet_1 }}</li>
+        <li>{{ linkedin_agent_bullet_2 }}</li>
+    </ul>
+
+    <h2>Skills</h2>
+    <p><strong>Languages:</strong> Python, C++, JavaScript, TypeScript<br>
+    <strong>Frameworks:</strong> React.js, Tailwind CSS, Node.js<br>
+    <strong>Tools:</strong> Git, n8n, CrewAI, Linux</p>
+</body>
+</html>

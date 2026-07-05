@@ -16,16 +16,25 @@ def run():
     """
     Run the LinkedIn Automation Crew.
     """
+    print("--- 🚀 Initializing Autonomous Career Agent ---")
+    
+    # 1. Ask for your schedule right in the terminal
+    study_date = input("📅 What date are you free to study the prep material? (YYYY-MM-DD): ")
+    study_time = input("⏰ What time do you want to start? (HH:MM in 24-hr format, e.g., 14:00): ")
+
+    # 2. Merge your answers with the existing inputs the Crew needs!
     inputs = {
         'job_title': 'Frontend Developer React',
         'location': 'Pune Maharashtra',
         'user_email': 'justforfunnn1901@gmail.com', 
-        'resume_path': 'resume.pdf'
+        'resume_path': 'resume.pdf',
+        'study_date': study_date,   # 👈 Injected from terminal
+        'study_time': study_time    # 👈 Injected from terminal
     }
     
     try:
-        print("Starting LinkedIn Automation Crew...")
-        # Running the actual kickoff with the new user_email input
+        print("\nStarting LinkedIn Automation Crew... ⚙️\n")
+        # Running the actual kickoff
         MyLinkedinAutomation().crew().kickoff(inputs=inputs)
         print("Crew execution completed successfully!")
         

@@ -20,7 +20,7 @@ research_job_task:
 
 analyze_resume_task:
   description: >
-    Use the 'read_resume' tool to extract the text from the provided resume.
+    Use the 'read_resume' tool to extract the text from the provided resume.The resume file is located exactly at: ./resume.pdf
     1. Identify the Candidate's Full Name (usually at the very top).
     2. Review the job requirements from the research_job_task.
     3. Perform a deep comparison and calculate an ATS Compatibility Score.
@@ -33,14 +33,46 @@ analyze_resume_task:
   context:
     - research_job_task
 
+upskill_recommendation_task:
+  description: >
+    1. Read the 'Missing Skills or Gap Analysis' output from the analyze_resume_task.
+    2. Identify the top 2 most critical missing technical skills.
+    3. Use the 'comprehensive_learning_search' tool to find high-quality resources for those skills.
+    4. STRICT RULE: You MUST use the EXACT URLs provided by the search tool. Do NOT provide generic links to homepages (like youtube.com). 
+    5. Curate a "Weekend Study Plan" providing a mix of formats (e.g., Video tutorial, Reading/Doc, Practice Link).
+    6. Format the output cleanly using Markdown.
+  expected_output: >
+    A highly curated "Weekend Study Plan" containing exact, specific links for the missing skills.
+  agent: upskill_mentor
+
 outreach_task:
   description: >
-    Review the Indeed/Naukri jobs found. 
-    1. Check the URLs: If they are identical, delete the duplicates.
-    2. Check the Titles: If a job is for 'VP', 'Manager', or 'Marketing', discard it.
-    3. Keep only roles matching 'Software Engineer' or 'Frontend'.
-  expected_output: "A clean, deduplicated list of 2 relevant Software Engineering jobs."
-  agent: outreach_specialist
+    You have TWO mandatory actions to perform. You MUST complete BOTH before finishing this task.
+    
+    ACTION 1: Use the 'send_automation_email' tool to email justforfunnn1901@gmail.com with the Job Title, ATS Score, and the study plan.
+    ACTION 2: Use the 'send_calendar_webhook' tool to schedule the study block. Pass the dynamically found 'job_title' and 'company_name'. Pass the generated 'study_plan'. For the study date and time, you MUST use: '{study_date}' and '{study_time}'.
+    
+    Do NOT output your final answer until both tools have returned a success message.
+  expected_output: >
+    Explicit confirmation that BOTH the email was sent AND the Make.com webhook was triggered successfully.
+  agent: automation_manager
+
+simulate_application_task:
+  description: >
+    Review the job details from the research_job_task and the ATS score from the analyze_resume_task. 
+    
+    Call the 'execute_job_application' tool EXACTLY ONCE. 
+    Pass the following arguments to the tool:
+    - job_title
+    - company
+    - job_url
+    - location
+    - ats_score
+  expected_output: "A success message confirming the job was written to the CSV."
+  agent: automation_manager
+  context:
+    - research_job_task
+    - analyze_resume_task
 
 user_checkup_task:
   description: >
@@ -52,23 +84,6 @@ user_checkup_task:
   expected_output: "Email sent to user regarding job status."
   agent: automation_manager
 
-simulate_application_task:
-  description: >
-    Review the single job role approved during the user checkup step. 
-    
-    Call the 'execute_job_application' tool EXACTLY ONCE for this job. 
-    Extract and pass the following arguments to the tool:
-    - job_title: The name of the engineering role
-    - company: The hiring organization's name
-    - job_url: The direct link string
-    - location: The geographic city location of the role
-    - ats_score: The calculated score percentage from the resume analyst stage
-  expected_output: "A success message confirming the single job was written to the CSV file."
-  agent: automation_manager
-  context:
-    - user_checkup_task
-    - research_job_task
-    - analyze_resume_task
 
 write_cover_letter_task:
   description: >
@@ -88,57 +103,27 @@ write_cover_letter_task:
     - research_job_task
     - analyze_resume_task
 
-
 tailor_resume_task:
   description: >
-    Create a highly customized, full-length Markdown resume based on the job requirements found in the research_job_task.
+    Analyze the job requirements from the research_job_task. 
+    You must rewrite the bullet points for TWO projects to perfectly match the target job description. 
     
-    BASE RESUME TO EDIT:
-    # Chelsi Jain
-    [DYNAMICALLY INSERT TARGET JOB TITLE HERE] | MCA Student at SPPU<br>
-    Pune, India | your.email@sppu.edu | github.com/yourusername | linkedin.com/in/yourusername
-
-    ## Education
-    * **Master of Computer Applications (MCA)** - Savitribai Phule Pune University (SPPU)
-    * Vice Chairperson, ACM Student Chapter
-
-    ## Experience
-    **Cybersecurity Intern** | ASD Cybersecurity
-    * Conducted vulnerability assessments and penetration testing on 15+ web applications.
-    * Monitored network traffic for suspicious activities and drafted daily security reports, reducing incident response time by 20%.
-
-    ## Projects
-    **Scan-to-Shelf Kitchen Manager**
-    * Developed a web application using React.js for 50+ test users.
-    * Integrated Vision AI to scan grocery receipts with 95% accuracy.
-
-    **LinkedIn Automation Agent**
-    * Built an automation script using Python, saving 10 hours of manual work per week.
-    * Used CrewAI to organize data into modular pipelines.
-
-    ## Skills
-    * **Languages:** Python, C++, JavaScript, TypeScript
-    * **Frameworks:** React.js, Tailwind CSS, Node.js
-    * **Tools:** Git, n8n, CrewAI, Linux
+    Project 1: 'Scan-to-Shelf Kitchen Manager'
+    Project 2: 'LinkedIn Automation Agent'
     
     INSTRUCTIONS:
-    1. Act as a Senior Tech Recruiter. Keep 80% of the resume exactly the same. ONLY modify the target job title and the bullet points under 'Projects'.
+    1. Write exactly 2 punchy, highly-technical, metric-driven bullet points for each project.
+    2. Naturally inject the keywords found in the job description.
+    3. Keep all original metrics (50+ users, 95% accuracy, 10 hours) intact.
     
-    FEW-SHOT EXAMPLES FOR BULLET POINTS:
-    - BAD REWRITE: "Used React to build the frontend and integrated APIs for scanning receipts." (Too basic, sounds like a student).
-    - PERFECT REWRITE: "Architected a scalable frontend architecture using React.js and Context API, integrating automated REST pipelines to process user data with 95% accuracy." (Punchy, metric-driven, highly technical).
-    
-    STRICT PRESERVATION RULES:
-    - DO NOT summarize or shorten the document.
-    - PRESERVE EXACTLY: Header block (Name, Email, Links), Education block, and the Skills block at the bottom.
-    - PRESERVE EXACTLY: The company name 'ASD Cybersecurity' and its exact bullet points.
-    
-    ATS OPTIMIZATION RULES:
-    - Replace the [DYNAMICALLY INSERT TARGET JOB TITLE HERE] placeholder with the exact Job Title from the job description.
-    - Rewrite the 'Scan-to-Shelf' and 'LinkedIn Automation' project bullets to naturally inject the requested keywords.
-    - Match the tone of the "PERFECT REWRITE" example above. No fluff.
-    - Keep all hard metrics (numbers, percentages, hours) completely intact.
-  expected_output: "A success message confirming the tailored resume was saved."
+    You MUST return ONLY a raw JSON dictionary exactly matching this schema, with no markdown formatting or extra text:
+    {{
+      "job_title": "The exact job title from the posting",
+      "scan_to_shelf_bullet_1": "...",
+      "scan_to_shelf_bullet_2": "...",
+      "linkedin_agent_bullet_1": "...",
+      "linkedin_agent_bullet_2": "..."
+    }}
+  expected_output: >
+    A raw JSON dictionary containing the tailored job title and the 4 rewritten bullet points.
   agent: resume_tailor
-  context:
-    - research_job_task
