@@ -11,3 +11,14 @@ RECOVERED_LINKS.txt
 cover_letters/
 tailored_resumes/
 knowledge/user_preference.txt
+
+@"
+
+# Secrets, virtual env, caches & PDFs
+.env
+.venv/
+__pycache__/
+*.pyc
+*.pdf
+voice_sandbox.py
+"@ | Add-Content -Path .gitignore
