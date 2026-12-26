@@ -1,5 +1,13 @@
-.env
-__pycache__/
-.DS_Store
-.venv/
+# Local IDE & logs
+.vscode/
+*.log
+
+# Personal data & generated outputs
+resume.pdf
+applied_jobs_tracker.csv
+final_outreach_report.md
+RAW_TOOL_LINKS.txt
+RECOVERED_LINKS.txt
+cover_letters/
 tailored_resumes/
+knowledge/user_preference.txt
