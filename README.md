@@ -1,16 +1,3 @@
-That color change is a classic Markdown formatting quirk!
-
-Looking at your screenshot and the code you provided, the issue is that **you opened a code block but forgot to close it.**
-
-Right under `## 📂 Project Structure`, you typed ````text` to start the code block for your folder tree. But because you didn't put a closing ````` at the end of the tree, VS Code thinks your *entire* Readme file from that point downward is just one giant block of code. That's why the colors changed!
-
-You also have a few spots in the "Installation", "Usage", and "Error Handling" sections where you put terminal commands as plain text. On GitHub, those will look a bit messy.
-
-Here is your fully corrected and perfectly formatted `README.md`. I added the missing backticks to close the tree, and I formatted your terminal commands so they will look beautiful on GitHub.
-
-Copy this entire block and replace the contents of your file:
-
-```markdown
 # 🚀 Autonomous Career Agent (Agentic AI)
 
 An enterprise-grade, multi-agent AI orchestrator built with **CrewAI** that automates the entire job search lifecycle. This system autonomously hunts for jobs, parses resumes against specific ATS requirements, dynamically curates technical study plans, schedules calendar events, and generates customized PDF application assets.
