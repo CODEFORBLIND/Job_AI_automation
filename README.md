@@ -1,8 +1,8 @@
-# 🚀 Autonomous Career Agent (Agentic AI)
+# Autonomous Career Agent (Agentic AI)
 
 An enterprise-grade, multi-agent AI orchestrator built with **CrewAI** that automates the entire job search lifecycle. This system autonomously hunts for jobs, parses resumes against specific ATS requirements, dynamically curates technical study plans, schedules calendar events, and generates customized PDF application assets.
 
-## 🌟 Key Features
+## Key Features
 
 *   **Autonomous Job Scouting:** Utilizes the Tavily API to deep-search the web for raw, untruncated job application links (bypassing gated platforms).
 *   **Intelligent ATS Scoring:** Semantically compares a local PDF resume against live job descriptions to calculate an ATS compatibility score and identify critical skill gaps.
@@ -15,7 +15,7 @@ An enterprise-grade, multi-agent AI orchestrator built with **CrewAI** that auto
 
 ---
 
-## 🛠️ Tech Stack & Frameworks
+## Tech Stack & Frameworks
 
 *   **Core Orchestration:** [CrewAI](https://crewai.com/) (Sequential Process)
 *   **Language Models:** Google Gemini 2.5 Flash (via [OpenRouter API](https://openrouter.ai/))
@@ -26,7 +26,7 @@ An enterprise-grade, multi-agent AI orchestrator built with **CrewAI** that auto
 
 ---
 
-## 🤖 The Agent Crew Architecture
+## The Agent Crew Architecture
 
 This system utilizes a highly modular, 6-agent architecture where each agent has strict domain isolation and specific tool access:
 
@@ -39,7 +39,7 @@ This system utilizes a highly modular, 6-agent architecture where each agent has
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 my_linkedin_automation/
@@ -62,7 +62,7 @@ my_linkedin_automation/
 
 ---
 
-## ⚙️ Installation & Setup
+## Installation & Setup
 
 **1. Clone the repository**
 
@@ -105,7 +105,7 @@ GMAIL_APP_PASSWORD=your_16_digit_app_password
 
 ---
 
-## 🚀 Usage
+## Usage
 
 Execute the main pipeline by running the following command from the root directory:
 
@@ -132,7 +132,7 @@ The agents will sequentially execute their tasks. Upon completion, the system ou
 
 ---
 
-## 🛡️ Error Handling & System Resiliency
+## Error Handling & System Resiliency
 
 To prevent premature crashes during long agentic runs, this application implements robust safeguards:
 
